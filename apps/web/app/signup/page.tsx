@@ -2,126 +2,94 @@
 
 import { CreateUserSchema } from "@repo/common/types";
 import axios from "axios";
-import { FormEvent, useState } from "react";
-import { HTTP_BACKEND } from "../../config";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FormEvent, useState } from "react";
+import AuthShell from "../../components/AuthShell";
+import { Button } from "../../components/ui/Button";
+import { Input } from "../../components/ui/Input";
+import { HTTP_BACKEND } from "../../config";
 
 export default function SignUp() {
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  const signUp = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const signUp = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError(null);
 
-    const formData = new FormData(e.currentTarget);
-
+    const formData = new FormData(event.currentTarget);
     const data = {
       username: String(formData.get("username")),
       name: String(formData.get("name")),
       password: String(formData.get("password")),
     };
 
-    const parsedata = CreateUserSchema.safeParse(data);
-    console.log(parsedata);
-
-    if (!parsedata.success) {
-      setError("Invalid Inputs!");
+    if (!CreateUserSchema.safeParse(data).success) {
+      setError("Use a valid email, a name, and a password of 6 characters or more.");
       return;
     }
-    const response = await axios.post(`${HTTP_BACKEND}/api/user/signUp`, {
-      username: String(formData.get("username")),
-      name: String(formData.get("name")),
-      password: String(formData.get("password")),
-    });
-    if (response.status === 200) {
+
+    setLoading(true);
+    try {
+      await axios.post(`${HTTP_BACKEND}/api/user/signUp`, data);
       router.push("/signin");
+    } catch {
+      setError("An account with that email already exists.");
+      setLoading(false);
     }
   };
+
   return (
-    <div>
-      <div className="flex min-h-screen flex-col justify-center px-6 py-12 lg:px-8 bg-black">
-        <div className="sm:mx-auto sm:w-full sm:max-w-sm">
-          <h2 className="mt-10 text-center text-2xl/9 font-bold tracking-tight text-white">
-            Sign up to create account
-          </h2>
-        </div>
+    <AuthShell
+      title="Create your account"
+      subtitle="Then open a room and share the link with whoever you are drawing with."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link href="/signin" className="text-accent-400 hover:text-accent-300">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={signUp} className="flex flex-col gap-4" noValidate>
+        <Input
+          label="Email address"
+          name="username"
+          type="email"
+          autoComplete="username"
+          placeholder="you@example.com"
+          required
+        />
+        <Input
+          label="Name"
+          name="name"
+          type="text"
+          autoComplete="name"
+          placeholder="Sushant"
+          required
+        />
+        <Input
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 6 characters."
+          required
+        />
 
-        <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
-          <form onSubmit={signUp} className="space-y-6">
-            {error && (
-              <p className="text-sm text-red-500 text-center">{error}</p>
-            )}
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-sm/6 font-medium text-gray-100"
-              >
-                Email address
-              </label>
-              <div className="mt-2">
-                <input
-                  id="username"
-                  name="username"
-                  type="username"
-                  required
-                  autoComplete="username"
-                  className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-500 focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-500 sm:text-sm/6"
-                />
-              </div>
-            </div>
+        {error && (
+          <p role="alert" className="text-[13px] text-bad-500">
+            {error}
+          </p>
+        )}
 
-            <div>
-              <label
-                htmlFor="name"
-                className="block text-sm/6 font-medium text-gray-100"
-              >
-                Name
-              </label>
-              <div className="mt-2">
-                <input
-                  id="name"
-                  name="name"
-                  type="name"
-                  required
-                  autoComplete="name"
-                  className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-500 focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-500 sm:text-sm/6"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="block text-sm/6 font-medium text-gray-100"
-                >
-                  Password
-                </label>
-              </div>
-              <div className="mt-2">
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-500 focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-500 sm:text-sm/6"
-                />
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                className="flex w-full justify-center rounded-md bg-indigo-500 px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-              >
-                Sign up
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+        <Button type="submit" variant="primary" loading={loading}>
+          Create account
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

@@ -1,15 +1,85 @@
 @import "tailwindcss";
 
-/* :root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * DrawColab design tokens.
+ *
+ * House style: graphite ink, cool blues and greys, never pure black.
+ *
+ * The ink ramp is semantic, not literal: ink-950 is always "the page",
+ * ink-50 is always "the strongest text". Light mode inverts the ramp, so
+ * every component that says text-ink-100 keeps meaning "primary text"
+ * without knowing which theme is active.
+ */
+
+@theme {
+  /* Graphite ink ramp. Cool, never warm. */
+  --color-ink-950: #0d0f12;
+  --color-ink-900: #14171c;
+  --color-ink-850: #191d23;
+  --color-ink-800: #1f242b;
+  --color-ink-700: #2a3038;
+  --color-ink-600: #3a424c;
+  --color-ink-500: #55606d;
+  --color-ink-400: #7b8794;
+  --color-ink-300: #a3aeb9;
+  --color-ink-200: #c8d0d8;
+  --color-ink-100: #e4e9ee;
+  --color-ink-50: #f4f6f8;
+
+  /* One accent, spent once per view. */
+  --color-accent-600: #2563c9;
+  --color-accent-500: #3b82f6;
+  --color-accent-400: #60a5fa;
+  --color-accent-300: #93c5fd;
+
+  /* Values whose meaning is good or bad. */
+  --color-good-500: #2f9e6b;
+  --color-bad-500: #d9534f;
+
+  /* The drawing surface. */
+  --color-board: #0d0f12;
+
+  --radius-control: 0.5rem;
+  --radius-surface: 0.75rem;
+  --radius-island: 0.875rem;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+ * Light mode inverts the ramp. The board stays dark in both themes: the
+ * drawing tools all stroke white, so a light board would erase the work.
+ */
+:root[data-theme="light"] {
+  --color-ink-950: #f4f6f8;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f7f9fb;
+  --color-ink-800: #eceff3;
+  --color-ink-700: #dfe4ea;
+  --color-ink-600: #c3cbd4;
+  --color-ink-500: #8b95a1;
+  --color-ink-400: #6b7683;
+  --color-ink-300: #4d5763;
+  --color-ink-200: #333b45;
+  --color-ink-100: #1c2229;
+  --color-ink-50: #0d0f12;
+
+  --color-accent-600: #1d4ed8;
+  --color-accent-500: #2563c9;
+  --color-accent-400: #3b82f6;
+  --color-accent-300: #60a5fa;
+
+  --color-good-500: #1f7a52;
+  --color-bad-500: #c0392b;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 html,
@@ -19,14 +89,14 @@ body {
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
-  padding: 0;
-  margin: 0;
 }
 
 a {
@@ -34,19 +104,51 @@ a {
   text-decoration: none;
 }
 
-.imgDark {
-  display: none;
+/* Focus is always visible and never removed. */
+:focus-visible {
+  outline: 2px solid var(--color-accent-400);
+  outline-offset: 2px;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+/*
+ * A hairline ring plus a soft shadow, never a border plus a hard shadow.
+ * The ring and shadow are theme-aware: a white ring is invisible on a
+ * light surface, so light mode uses a dark one.
+ */
+.surface {
+  background: var(--color-ink-900);
+  border-radius: var(--radius-surface);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 1px 2px var(--shadow-soft),
+    0 8px 24px -8px var(--shadow-soft);
+}
 
-  .imgLight {
-    display: none;
+:root {
+  --hairline: rgb(255 255 255 / 0.06);
+  --hairline-strong: rgb(255 255 255 / 0.08);
+  --shadow-soft: rgb(0 0 0 / 0.4);
+  --shadow-deep: rgb(0 0 0 / 0.5);
+}
+
+:root[data-theme="light"] {
+  --hairline: rgb(13 15 18 / 0.08);
+  --hairline-strong: rgb(13 15 18 / 0.1);
+  --shadow-soft: rgb(13 15 18 / 0.08);
+  --shadow-deep: rgb(13 15 18 / 0.12);
+}
+
+/* Numbers that change must not reflow. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  .imgDark {
-    display: unset;
-  }
-} */
+}

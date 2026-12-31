@@ -1,68 +1,92 @@
 "use client";
+
 import axios from "axios";
 import { useState } from "react";
 import { HTTP_BACKEND } from "../config";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
+import { Modal } from "./ui/Modal";
 
-interface CreateRoomsProps {
+interface CreateRoomProps {
   onClose: () => void;
-  onRoomCreated: (room: any) => void;
+  onRoomCreated: (room: {
+    id: number;
+    slug: string;
+    createdAt: string;
+    adminId: string;
+  }) => void;
 }
 
 export default function CreateRoom({
   onClose,
   onRoomCreated,
-}: CreateRoomsProps) {
+}: CreateRoomProps) {
   const [roomName, setRoomName] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const createRoom = async () => {
-    if (!roomName) return;
-    setIsLoading(true);
-    const token = localStorage.getItem("authorization");
+    if (!roomName.trim()) return;
+    setLoading(true);
+    setError(null);
 
-    const response = await axios.post(
-      `${HTTP_BACKEND}/api/room/create`,
-      {
-        name: roomName,
-      },
-      {
-        headers: {
-          Authorization: token,
-        },
-      }
-    );
-    if (response.status === 200) {
-      alert(`room created with id: ${response.data.roomId}`);
+    try {
+      const token = localStorage.getItem("authorization");
+      const response = await axios.post(
+        `${HTTP_BACKEND}/api/room/create`,
+        { name: roomName.trim() },
+        { headers: { Authorization: token } },
+      );
+
+      onRoomCreated({
+        id: response.data.roomId,
+        slug: roomName.trim(),
+        createdAt: new Date().toISOString(),
+        adminId: "",
+      });
+    } catch {
+      setError("Could not create the room. Try a different name.");
+      setLoading(false);
     }
   };
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-      <div className="w-full max-w-md rounded-xl bg-zinc-900 p-6 text-white">
-        <h3 className="mb-4 text-lg font-semibold">Create New Room</h3>
 
-        <input
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Create a room"
+      description="Anyone with the link can draw on it."
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          createRoom();
+        }}
+        className="flex flex-col gap-4"
+      >
+        <Input
+          label="Room name"
           value={roomName}
-          onChange={(e) => setRoomName(e.target.value)}
-          placeholder="Enter room name"
-          className="mb-4 w-full rounded-md bg-black px-3 py-2 text-white outline-none"
+          onChange={(event) => setRoomName(event.target.value)}
+          placeholder="Design review"
+          autoFocus
+          error={error ?? undefined}
         />
 
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            className="rounded-md border border-gray-500 px-4 py-2 text-sm"
-          >
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            onClick={createRoom}
-            disabled={isLoading}
-            className="rounded-md border border-sky-400 px-4 py-2 text-sm text-sky-300 hover:bg-sky-400/10"
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={loading}
+            disabled={!roomName.trim()}
           >
-            {isLoading ? "Creating..." : "Create"}
-          </button>
+            Create room
+          </Button>
         </div>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

@@ -13,6 +13,21 @@ interface User {
 
 const users: User[] = [];
 
+/**
+ * Tells everyone in a room how many people are on the board. Sent after any
+ * join or disconnect so the count is never stale.
+ */
+const broadcastPresence = (roomId: string) => {
+  const count = users.filter((user) => user.rooms.includes(roomId)).length;
+  const payload = JSON.stringify({ type: "presence", users: count });
+
+  users.forEach((user) => {
+    if (user.rooms.includes(roomId) && user.ws.readyState === WebSocket.OPEN) {
+      user.ws.send(payload);
+    }
+  });
+};
+
 //authanticat user
 const checkUser = (token: string): string | null => {
   try {
@@ -59,7 +74,11 @@ wss.on("connection", function connection(ws, request) {
 
     if (parsedData.type === "join_room") {
       const user = users.find((x) => x.ws === ws);
-      user?.rooms.push(parsedData.roomId);
+      if (!user) return;
+      if (!user.rooms.includes(parsedData.roomId)) {
+        user.rooms.push(parsedData.roomId);
+      }
+      broadcastPresence(parsedData.roomId);
     }
 
     if (parsedData.data === "leave_room") {
@@ -149,5 +168,17 @@ wss.on("connection", function connection(ws, request) {
         }
       });
     }
+  });
+
+  ws.on("close", () => {
+    const index = users.findIndex((user) => user.ws === ws);
+    if (index === -1) return;
+
+    const leaving = users[index];
+    if (!leaving) return;
+
+    users.splice(index, 1);
+    // Every room the socket was in needs a fresh count.
+    new Set(leaving.rooms).forEach(broadcastPresence);
   });
 });
