@@ -1,4 +1,5 @@
 ﻿import type { Shape } from "./types";
+import { isPointInArrow } from "./arrow";
 
 export type Point = { x: number; y: number };
 
@@ -98,6 +99,9 @@ export function isPointInShape(
 
       return distance <= tolerance && withinLineBounds;
     }
+
+    case "arrow":
+      return isPointInArrow(x, y, shape, tolerance);
 
     case "pencil": {
       const points = shape.points;

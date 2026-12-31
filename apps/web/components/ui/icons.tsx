@@ -59,6 +59,16 @@ export function LineIcon(props: IconProps) {
   );
 }
 
+export function ArrowIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 19L19 5" strokeWidth="2.4" opacity="0.25" />
+      <path d="M5 19L19 5" />
+      <path d="M19 5l-6.5 1.5M19 5l-1.5 6.5" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export function EraserIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

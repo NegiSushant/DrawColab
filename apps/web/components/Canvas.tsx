@@ -5,7 +5,14 @@ import { Draw } from "../draw";
 import CanvasTopBar from "./CanvasTopBar";
 import RoomHeader from "./RoomHeader";
 
-export type Tool = "circle" | "rect" | "pencil" | "line" | "erase" | "text";
+export type Tool =
+  | "circle"
+  | "rect"
+  | "pencil"
+  | "line"
+  | "arrow"
+  | "erase"
+  | "text";
 
 export const Canvas = ({
   roomId,

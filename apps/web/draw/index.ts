@@ -4,6 +4,7 @@ import getStroke from "perfect-freehand";
 import { v4 as uuidv4 } from "uuid";
 import type { Point, Shape } from "./types";
 import { applyErase, eraseAlongPath as eraseAlongPathUtil, eraseAt } from "./eraser";
+import { drawArrow, isArrowLongEnough } from "./arrow";
 import {
   TEXT_FONT_SIZE,
   drawText,
@@ -98,7 +99,14 @@ export class Draw {
   }
 
   setSelectedTool(
-    tool: "circle" | "pencil" | "rect" | "line" | "erase" | "text",
+    tool:
+      | "circle"
+      | "pencil"
+      | "rect"
+      | "line"
+      | "arrow"
+      | "erase"
+      | "text",
   ) {
     if (tool !== "text") {
       this.closeTextEditor(true);
@@ -124,6 +132,10 @@ export class Draw {
         this.drawEllipse(shape.startX, shape.startY, shape.height, shape.width);
       } else if (shape.type === "line") {
         this.drawLine(shape.fromX, shape.fromY, shape.toX, shape.toY);
+      } else if (shape.type === "arrow") {
+        this.ctx.strokeStyle = "rgba(255, 255, 255)";
+        this.ctx.fillStyle = "rgba(255, 255, 255)";
+        drawArrow(this.ctx, shape);
       } else if (
         shape.type === "pencil" &&
         Array.isArray(shape.points) &&
@@ -237,6 +249,20 @@ export class Draw {
         toX: endX,
         toY: endY,
       };
+    } else if (selectedTool === "arrow") {
+      const arrow = {
+        id: uuidv4(),
+        type: "arrow" as const,
+        fromX: this.startX,
+        fromY: this.startY,
+        toX: endX,
+        toY: endY,
+      };
+
+      // A click without a drag would leave an invisible arrow behind.
+      if (!isArrowLongEnough(arrow)) return;
+
+      shape = arrow;
     } else if (selectedTool === "pencil") {
       shape = {
         id: uuidv4(),
@@ -285,6 +311,16 @@ export class Draw {
         this.drawEllipse(x, y, height, width);
       } else if (selectedTool === "line") {
         this.drawLine(this.startX, this.startY, currentX, currentY);
+      } else if (selectedTool === "arrow") {
+        this.ctx.fillStyle = "rgba(255,255,255)";
+        drawArrow(this.ctx, {
+          id: null,
+          type: "arrow",
+          fromX: this.startX,
+          fromY: this.startY,
+          toX: currentX,
+          toY: currentY,
+        });
       } else if (selectedTool === "pencil") {
         this.currentPencilPoints.push({
           x: currentX,

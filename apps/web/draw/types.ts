@@ -27,6 +27,14 @@ export type Shape =
     }
   | {
       id: string | null;
+      type: "arrow";
+      fromX: number;
+      fromY: number;
+      toX: number;
+      toY: number;
+    }
+  | {
+      id: string | null;
       type: "pencil";
       points: Point[];
     }

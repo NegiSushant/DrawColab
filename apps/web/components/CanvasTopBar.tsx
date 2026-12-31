@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Tool } from "./Canvas";
 import {
+  ArrowIcon,
   CircleIcon,
   EraserIcon,
   LineIcon,
@@ -23,6 +24,7 @@ const TOOLS: ToolDef[] = [
   { id: "rect", label: "Rectangle", shortcut: "R", Icon: RectIcon },
   { id: "circle", label: "Ellipse", shortcut: "O", Icon: CircleIcon },
   { id: "line", label: "Line", shortcut: "L", Icon: LineIcon },
+  { id: "arrow", label: "Arrow", shortcut: "A", Icon: ArrowIcon },
   { id: "text", label: "Text", shortcut: "T", Icon: TextIcon },
   { id: "erase", label: "Eraser", shortcut: "E", Icon: EraserIcon },
 ];
