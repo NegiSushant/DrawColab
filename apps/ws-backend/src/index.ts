@@ -72,12 +72,14 @@ wss.on("connection", function connection(ws, request) {
     if (parsedData.type === "chat") {
       const roomId = parsedData.roomId;
       const message = parsedData.message;
+      const shapeId = JSON.parse(message).shape?.id;
 
       await prismaClient.chat.create({
         data: {
           roomId: Number(roomId),
           message,
           userId,
+          ...(shapeId ? { id: shapeId } : {}),
         },
       });
 
@@ -88,7 +90,61 @@ wss.on("connection", function connection(ws, request) {
               type: "chat",
               message: message,
               roomId,
-            })
+            }),
+          );
+        }
+      });
+    }
+
+    if (parsedData.type === "update") {
+      const roomId = parsedData.roomId;
+      const message = parsedData.message;
+      const shape = JSON.parse(message).shape;
+
+      if (!shape?.id) return;
+
+      await prismaClient.chat.updateMany({
+        where: {
+          id: shape.id,
+          roomId: Number(roomId),
+        },
+        data: { message },
+      });
+
+      users.forEach((user) => {
+        if (user.rooms.includes(roomId)) {
+          user.ws.send(
+            JSON.stringify({
+              type: "update",
+              message,
+              roomId,
+            }),
+          );
+        }
+      });
+    }
+
+    if (parsedData.type === "erase") {
+      const roomId = parsedData.roomId;
+      const shapeIds: string[] = parsedData.shapeIds ?? [];
+
+      if (shapeIds.length === 0) return;
+
+      await prismaClient.chat.deleteMany({
+        where: {
+          id: { in: shapeIds },
+          roomId: Number(roomId),
+        },
+      });
+
+      users.forEach((user) => {
+        if (user.rooms.includes(roomId)) {
+          user.ws.send(
+            JSON.stringify({
+              type: "erase",
+              shapeIds,
+              roomId,
+            }),
           );
         }
       });

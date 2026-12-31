@@ -16,7 +16,13 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       });
       ws.send(data);
     };
-  }, []);
+
+    return () => {
+      ws.onopen = null;
+      ws.close();
+      setSocket(null);
+    };
+  }, [roomId]);
 
   if (!socket) {
     return <div>Connecting to server....</div>;

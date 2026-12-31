@@ -52,6 +52,13 @@ export default function CanvasTopBar({
           activated={selectedTool === "erase"}
           icon={"erase"}
         />
+        <IconButton
+          onClick={() => {
+            setSelectedTool("text");
+          }}
+          activated={selectedTool === "text"}
+          icon={"T"}
+        />
       </div>
     </div>
   );
