@@ -137,6 +137,7 @@ export const Canvas = ({
       />
       {showPanel && (
         <ShapePanel
+          tool={selectedTool}
           style={style}
           hasSelection={hasSelection}
           onChange={changeStyle}

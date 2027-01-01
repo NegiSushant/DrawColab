@@ -2,7 +2,7 @@ import type { Point, Shape } from "./types";
 import { isPointInShape } from "./eraser";
 import { ellipseGeometry } from "./ellipse";
 import { rectCorners } from "./rectangle";
-import { measureText } from "./text";
+import { measureTextShape } from "./text";
 
 /** Axis-aligned bounding box in world coordinates. */
 export type Bounds = {
@@ -50,7 +50,7 @@ export function getShapeBounds(shape: Shape): Bounds {
       };
 
     case "text": {
-      const { width, height } = measureText(shape.text, shape.fontSize);
+      const { width, height } = measureTextShape(shape);
       return {
         minX: shape.x,
         minY: shape.y,

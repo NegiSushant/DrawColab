@@ -1,12 +1,18 @@
 import type { Shape } from "./types";
-import { resolveStyle, styleAlpha } from "./style";
+import {
+  FONT_FAMILIES,
+  FONT_SIZES,
+  resolveStyle,
+  styleAlpha,
+  type ShapeStyle,
+  type TextAlign,
+} from "./style";
 
 /** Excalidraw's default font size for the "S" (small) text preset. */
-export const TEXT_FONT_SIZE = 20;
+export const TEXT_FONT_SIZE = FONT_SIZES.M;
 
 /** Excalidraw's default font stack for hand-drawn text. */
-export const TEXT_FONT_FAMILY =
-  "Virgil, Segoe UI Emoji, Helvetica, Arial, sans-serif";
+export const TEXT_FONT_FAMILY = FONT_FAMILIES.hand;
 
 /** Multiplier applied to fontSize to get the baseline-to-baseline distance. */
 export const TEXT_LINE_HEIGHT = 1.25;
@@ -16,9 +22,34 @@ export const TEXT_HIT_PADDING = 4;
 
 export type TextShape = Extract<Shape, { type: "text" }>;
 
-/** Builds the canvas font string for a given size. */
-export function fontString(fontSize: number): string {
-  return `${fontSize}px ${TEXT_FONT_FAMILY}`;
+/** Builds the canvas font string for a given size and face. */
+export function fontString(
+  fontSize: number,
+  fontFamily: string = TEXT_FONT_FAMILY,
+): string {
+  return `${fontSize}px ${fontFamily}`;
+}
+
+/** The px size and font stack a shape's style asks for. */
+export function textFont(style: ShapeStyle): {
+  fontSize: number;
+  fontFamily: string;
+} {
+  return {
+    fontSize: FONT_SIZES[style.fontSize],
+    fontFamily: FONT_FAMILIES[style.fontFamily],
+  };
+}
+
+/** The x a line starts at, given the box's left edge and its width. */
+export function alignOffset(
+  align: TextAlign,
+  boxWidth: number,
+  lineWidth: number,
+): number {
+  if (align === "center") return (boxWidth - lineWidth) / 2;
+  if (align === "right") return boxWidth - lineWidth;
+  return 0;
 }
 
 /** Distance between the top of one line and the top of the next. */
@@ -43,6 +74,7 @@ export function measureText(
   text: string,
   fontSize: number,
   ctx?: CanvasRenderingContext2D | null,
+  fontFamily: string = TEXT_FONT_FAMILY,
 ): { width: number; height: number } {
   const lines = splitLines(text);
 
@@ -50,7 +82,7 @@ export function measureText(
 
   if (ctx) {
     const previousFont = ctx.font;
-    ctx.font = fontString(fontSize);
+    ctx.font = fontString(fontSize, fontFamily);
     for (const line of lines) {
       width = Math.max(width, ctx.measureText(line).width);
     }
@@ -65,6 +97,15 @@ export function measureText(
   return { width, height: lines.length * lineHeight(fontSize) };
 }
 
+/** Measures a text shape using its own style. */
+export function measureTextShape(
+  shape: TextShape,
+  ctx?: CanvasRenderingContext2D | null,
+): { width: number; height: number } {
+  const { fontSize, fontFamily } = textFont(resolveStyle(shape.style));
+  return measureText(shape.text, fontSize, ctx, fontFamily);
+}
+
 /**
  * Hit test for a text shape. Text is anchored at its top-left corner, so the
  * box spans from (x, y) to (x + width, y + height).
@@ -76,7 +117,7 @@ export function isPointInText(
   ctx?: CanvasRenderingContext2D | null,
   padding: number = TEXT_HIT_PADDING,
 ): boolean {
-  const { width, height } = measureText(shape.text, shape.fontSize, ctx);
+  const { width, height } = measureTextShape(shape, ctx);
 
   return (
     px >= shape.x - padding &&
@@ -115,19 +156,26 @@ export function drawText(
   shape: TextShape,
 ): void {
   const lines = splitLines(shape.text);
-  const step = lineHeight(shape.fontSize);
   const style = resolveStyle(shape.style);
+  const { fontSize, fontFamily } = textFont(style);
+  const step = lineHeight(fontSize);
 
   ctx.save();
   ctx.globalAlpha = styleAlpha(style);
   ctx.fillStyle = style.stroke;
 
-  ctx.font = fontString(shape.fontSize);
+  ctx.font = fontString(fontSize, fontFamily);
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
 
+  // The box is as wide as its longest line, so alignment is measured against
+  // that rather than against each line's own width.
+  const boxWidth = measureText(shape.text, fontSize, ctx, fontFamily).width;
+
   lines.forEach((line, index) => {
-    ctx.fillText(line, shape.x, shape.y + index * step);
+    const lineWidth = ctx.measureText(line).width;
+    const x = shape.x + alignOffset(style.textAlign, boxWidth, lineWidth);
+    ctx.fillText(line, x, shape.y + index * step);
   });
 
   ctx.restore();

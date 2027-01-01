@@ -9,6 +9,12 @@
 export type StrokeStyle = "solid" | "dashed" | "dotted";
 export type Sloppiness = "architect" | "artist" | "cartoonist";
 export type Edges = "sharp" | "round";
+export type Pressure = "none" | "simulated";
+export type ArrowType = "straight" | "curved" | "elbow";
+export type Arrowheads = "none" | "end";
+export type FontFamily = "hand" | "normal" | "code" | "serif";
+export type FontSize = "S" | "M" | "L" | "XL";
+export type TextAlign = "left" | "center" | "right";
 
 export type ShapeStyle = {
   /** Outline colour. */
@@ -22,6 +28,13 @@ export type ShapeStyle = {
   opacity: number;
   sloppiness: Sloppiness;
   edges: Edges;
+  /** Whether the pen varies its width with drawing speed. */
+  pressure: Pressure;
+  arrowType: ArrowType;
+  arrowheads: Arrowheads;
+  fontFamily: FontFamily;
+  fontSize: FontSize;
+  textAlign: TextAlign;
 };
 
 /** The palette offered by the panel. Index 0 is the default. */
@@ -44,6 +57,22 @@ export const BACKGROUND_COLORS = [
 
 export const STROKE_WIDTHS = [1, 2, 4] as const;
 
+/** The four text sizes, in px. */
+export const FONT_SIZES: Record<FontSize, number> = {
+  S: 16,
+  M: 20,
+  L: 28,
+  XL: 36,
+};
+
+/** The four text faces. `hand` is the default and matches Excalidraw. */
+export const FONT_FAMILIES: Record<FontFamily, string> = {
+  hand: "Virgil, Segoe UI Emoji, Helvetica, Arial, sans-serif",
+  normal: "Helvetica, Segoe UI Emoji, Arial, sans-serif",
+  code: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  serif: "Georgia, Times New Roman, serif",
+};
+
 export const DEFAULT_STYLE: ShapeStyle = {
   stroke: STROKE_COLORS[0],
   background: BACKGROUND_COLORS[0],
@@ -52,6 +81,12 @@ export const DEFAULT_STYLE: ShapeStyle = {
   opacity: 100,
   sloppiness: "architect",
   edges: "sharp",
+  pressure: "simulated",
+  arrowType: "straight",
+  arrowheads: "end",
+  fontFamily: "hand",
+  fontSize: "M",
+  textAlign: "left",
 };
 
 /** Dash pattern per stroke style, scaled by the stroke width. */

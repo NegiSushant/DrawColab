@@ -70,6 +70,41 @@ export function edgeRadius(style: ShapeStyle, size: number): number {
 }
 
 /**
+ * An SVG path for a rectangle with rounded corners.
+ *
+ * rough.js has no rounded-rectangle primitive, but it can draw an arbitrary
+ * path, so the corners are built here and handed to it. That keeps the whole
+ * outline hand-drawn instead of overlaying a clean shape on a rough one.
+ */
+export function roundRectPath(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): string {
+  // A radius larger than half the shorter side would make the arcs overlap.
+  const r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
+
+  if (r === 0) {
+    return `M${x} ${y}L${x + width} ${y}L${x + width} ${y + height}L${x} ${y + height}Z`;
+  }
+
+  return [
+    `M${x + r} ${y}`,
+    `L${x + width - r} ${y}`,
+    `A${r} ${r} 0 0 1 ${x + width} ${y + r}`,
+    `L${x + width} ${y + height - r}`,
+    `A${r} ${r} 0 0 1 ${x + width - r} ${y + height}`,
+    `L${x + r} ${y + height}`,
+    `A${r} ${r} 0 0 1 ${x} ${y + height - r}`,
+    `L${x} ${y + r}`,
+    `A${r} ${r} 0 0 1 ${x + r} ${y}`,
+    "Z",
+  ].join("");
+}
+
+/**
  * A stable seed from a shape's id, so the same shape always wobbles the same
  * way. Shapes without an id (the drag preview) get a fixed seed.
  */

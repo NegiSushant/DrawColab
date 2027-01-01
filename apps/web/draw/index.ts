@@ -9,12 +9,12 @@ import { createLine, drawLine, isLineLongEnough } from "./line";
 import { createPencil, drawPencil, isPencilLongEnough } from "./pencil";
 import { createRect, drawRect } from "./rectangle";
 import {
-  TEXT_FONT_SIZE,
   drawText,
   findTextAt,
   fontString,
   lineHeight,
   measureText,
+  textFont,
   updateText,
 } from "./text";
 import {
@@ -548,21 +548,25 @@ export class Draw {
 
       const selectedTool = this.selectedTool;
 
+      // The preview carries the style the shape will be committed with, so
+      // what you see mid-drag is what you get.
+      const style = getCurrentStyle();
+
       if (selectedTool === "rect") {
-        drawRect(
-          this.ctx,
-          createRect(null, this.startX, this.startY, currentX, currentY),
-        );
+        drawRect(this.ctx, {
+          ...createRect(null, this.startX, this.startY, currentX, currentY),
+          style,
+        });
       } else if (selectedTool === "circle") {
-        drawEllipse(
-          this.ctx,
-          createEllipse(null, this.startX, this.startY, currentX, currentY),
-        );
+        drawEllipse(this.ctx, {
+          ...createEllipse(null, this.startX, this.startY, currentX, currentY),
+          style,
+        });
       } else if (selectedTool === "line") {
-        drawLine(
-          this.ctx,
-          createLine(null, this.startX, this.startY, currentX, currentY),
-        );
+        drawLine(this.ctx, {
+          ...createLine(null, this.startX, this.startY, currentX, currentY),
+          style,
+        });
       } else if (selectedTool === "arrow") {
         drawArrow(this.ctx, {
           id: null,
@@ -571,16 +575,17 @@ export class Draw {
           fromY: this.startY,
           toX: currentX,
           toY: currentY,
+          style,
         });
       } else if (selectedTool === "pencil") {
         this.currentPencilPoints.push({
           x: currentX,
           y: currentY,
         });
-        drawPencil(
-          this.ctx,
-          createPencil(null, this.currentPencilPoints),
-        );
+        drawPencil(this.ctx, {
+          ...createPencil(null, this.currentPencilPoints),
+          style,
+        });
       } else if (selectedTool === "erase") {
         const erasedIds = this.eraseAlongPath(
           this.lastEraseX,
@@ -730,7 +735,8 @@ export class Draw {
   openTextEditor(id: string | null, x: number, y: number, initial: string) {
     this.closeTextEditor(true);
 
-    const fontSize = TEXT_FONT_SIZE;
+    const style = getCurrentStyle();
+    const { fontSize, fontFamily } = textFont(style);
 
     // The textarea lives in the DOM, so it is positioned and scaled in screen
     // space while the shape it edits stays in world space.
@@ -752,9 +758,9 @@ export class Draw {
       resize: "none",
       overflow: "hidden",
       background: "transparent",
-      color: "white",
-      caretColor: "white",
-      font: fontString(fontSize * zoom),
+      color: style.stroke,
+      caretColor: style.stroke,
+      font: fontString(fontSize * zoom, fontFamily),
       lineHeight: `${lineHeight(fontSize) * zoom}px`,
       whiteSpace: "pre",
       zIndex: "10",
@@ -778,6 +784,7 @@ export class Draw {
         textarea.value || " ",
         fontSize,
         this.ctx,
+        fontFamily,
       );
       textarea.style.width = `${(width + fontSize) * zoom}px`;
       textarea.style.height = `${height * zoom}px`;
@@ -879,7 +886,6 @@ export class Draw {
       x: this.textEditorX,
       y: this.textEditorY,
       text,
-      fontSize: TEXT_FONT_SIZE,
       style: getCurrentStyle(),
     };
 

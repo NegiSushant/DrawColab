@@ -110,7 +110,7 @@ Scope any of them with a Turbo filter, for example `pnpm exec turbo build --filt
 | Rectangle | `R` | Drag to size |
 | Ellipse | `O` | Drag to size |
 | Line | `L` | Straight segment |
-| Arrow | `A` | Straight segment with a filled head |
+| Arrow | `A` | Straight, curved or elbow, with an optional head |
 | Text | `T` | Click to place, double-click existing text to edit |
 | Eraser | `E` | Click or drag across a shape |
 
@@ -120,20 +120,39 @@ Text commits on `Enter` or when you click away, and `Escape` discards the edit. 
 
 Selecting any shape tool opens the properties panel on the left. It edits the style of the next shape you draw, and, when something is selected with the Select tool, the style of that selection too.
 
+The panel shows only the sections that can affect the active tool. A pen has no corners to round and an arrow has no background to fill, so those controls are hidden rather than shown doing nothing.
+
+| Tool | Sections |
+| --- | --- |
+| Pen | Stroke, background, stroke width, pressure, opacity |
+| Rectangle | Stroke, background, stroke width, stroke style, sloppiness, edges, opacity, layers |
+| Ellipse | Stroke, background, stroke width, stroke style, sloppiness, opacity, layers |
+| Line | Stroke, background, stroke width, stroke style, sloppiness, edges, opacity, layers |
+| Arrow | Stroke, stroke width, stroke style, sloppiness, arrow type, arrowheads, opacity, layers |
+| Text | Stroke, font family, font size, text align, opacity, layers |
+
 | Section | Values |
 | --- | --- |
-| Stroke | Five colours |
+| Stroke | Five colours. For text this is the glyph colour |
 | Background | No fill plus four colours |
 | Stroke width | 1, 2, 4 |
 | Stroke style | Solid, dashed, dotted |
 | Sloppiness | Architect, artist, cartoonist |
 | Edges | Sharp, round |
+| Pressure | Constant width, simulated pressure |
+| Arrow type | Straight, curved, elbow |
+| Arrowheads | None, at end |
+| Font family | Hand-drawn, normal, code, serif |
+| Font size | S, M, L, XL (16, 20, 28, 36 px) |
+| Text align | Left, centre, right |
 | Opacity | 0 to 100 |
 | Layers | Send to back, send backward, bring forward, bring to front |
 
 Sloppiness and edges are drawn with [rough.js](https://roughjs.com), so a shape's wobble is generated rather than stored. The seed is hashed from the shape's id, which keeps a shape looking identical across repaints instead of shimmering while you pan or drag it.
 
 Layers are the paint order. It is persisted in `Chat.zIndex`, so a reordered board looks the same after a refresh and to everyone else in the room.
+
+Every style field lives in `ShapeStyle` and is stored on the shape, so a board reopened later keeps its colours, fonts and arrow shapes. Shapes saved before a field existed fall back to the default through `resolveStyle`.
 
 ## API
 
@@ -204,6 +223,8 @@ Two things are worth knowing before you extend it:
 **The eraser has an explicit switch over shape types.** `isPointInShape` in `eraser.ts` ends in `default: return false`, so a new shape type is invisible to the eraser until you add a case for it. Miss this and the shape can be drawn but never removed. `selection.ts` delegates to the same function, so the shape also becomes un-selectable. Text needs the canvas context passed in, because it has to be measured to know its bounds.
 
 **`selection.ts` also switches over shape types**, in `getShapeBounds` and `translateShape`. A new shape needs a case in both, or it cannot be box-selected or moved.
+
+**The properties panel is gated per tool.** `ShapePanel.tsx` holds a `SECTIONS_BY_TOOL` map from tool to the list of sections to render, and `Canvas.tsx` passes the active tool down. A new style field needs an entry in that map for every tool it applies to, plus a case in the panel's `render` switch. Tools missing from the map fall back to the full section list, which is what the Select tool needs when it has a selection.
 
 **Shapes are stored as one JSON blob per row.** The `Chat` table holds a `message` column containing `{"shape": {...}}`, and the shape's own `id` doubles as the row's primary key. That is what lets `update` and `erase` address a shape directly. The row's `zIndex` column carries the paint order, and `/api/room/chat/:roomId` returns rows sorted by it.
 

@@ -68,16 +68,17 @@ export function drawPencil(
   if (points.length < PENCIL_MIN_POINTS) return;
 
   const style = resolveStyle(shape.style);
+  const pressure = style.pressure === "simulated";
 
   const outline = getStroke(
     points.map((p) => [p.x, p.y]),
     {
       size: PENCIL_SIZE * (style.strokeWidth / 2),
-      thinning: 0.6,
+      thinning: pressure ? 0.6 : 0,
       smoothing: 0.5,
       streamline: 0.5,
       easing: (t) => Math.sin((t * Math.PI) / 2),
-      simulatePressure: true,
+      simulatePressure: pressure,
       last: true,
     },
   );

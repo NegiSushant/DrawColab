@@ -372,3 +372,179 @@ export function BringToFrontIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** An even-width stroke, for the constant-width pressure preset. */
+export function PressureOffIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 12h16" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+/** A stroke that swells in the middle, for simulated pressure. */
+export function PressureOnIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 12h16" strokeWidth="1.2" />
+      <path d="M9 12h6" strokeWidth="3.4" />
+    </svg>
+  );
+}
+
+/** A straight shaft, for the straight arrow type. */
+export function ArrowStraightIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 19 20 5" strokeWidth="1.8" />
+      <path d="M14.5 5H20v5.5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A bowed shaft, for the curved arrow type. */
+export function ArrowCurvedIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 19C4 10 11 5 20 5" strokeWidth="1.8" />
+      <path d="M14.5 5H20v5.5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A shaft that turns once, for the elbow arrow type. */
+export function ArrowElbowIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 19h16V5" strokeWidth="1.8" />
+      <path d="M14.5 5H20v5.5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A shaft with no head, for the no-arrowhead preset. */
+export function ArrowheadNoneIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 12h16" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A shaft with a head at the end, for the end-arrowhead preset. */
+export function ArrowheadEndIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 12h16" strokeWidth="1.8" />
+      <path d="M15 7.5 20 12l-5 4.5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A lowercase "a" in a hand-drawn face, for the hand font family. */
+export function FontHandIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 19c0-6 1.5-9 4-9s3 2.5 3 5.5V19" strokeWidth="1.8" />
+      <path d="M13 15.5c0-3 1.5-5.5 3.5-5.5S19 12 19 15.5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A lowercase "a" in a plain grotesque, for the normal font family. */
+export function FontNormalIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 19v-6a3.5 3.5 0 0 1 7 0v6" strokeWidth="1.8" />
+      <path d="M13 13h6v6" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** Angle brackets, for the monospace font family. */
+export function FontCodeIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M9 7 4 12l5 5" strokeWidth="1.8" />
+      <path d="M15 7l5 5-5 5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A serifed capital "T", for the serif font family. */
+export function FontSerifIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 6h14" strokeWidth="1.8" />
+      <path d="M12 6v13" strokeWidth="1.8" />
+      <path d="M9.5 19h5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A small "A", for the small font size. */
+export function FontSizeSmallIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M9 18 12.5 8 16 18" strokeWidth="1.8" />
+      <path d="M10.2 15h4.6" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A medium "A", for the medium font size. */
+export function FontSizeMediumIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M8 19 12.5 6 17 19" strokeWidth="1.8" />
+      <path d="M9.5 15h6" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A large "A", for the large font size. */
+export function FontSizeLargeIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7 20 12.5 4 18 20" strokeWidth="1.8" />
+      <path d="M8.8 15h7.4" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** An extra-large "A", for the extra-large font size. */
+export function FontSizeXLargeIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 21 12.5 3 19 21" strokeWidth="1.8" />
+      <path d="M8 15h9" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** Four lines flush left, for left text alignment. */
+export function AlignLeftIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 6h16M4 10.5h10M4 15h16M4 19.5h10" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** Four lines centred, for centre text alignment. */
+export function AlignCenterIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 6h16M7 10.5h10M4 15h16M7 19.5h10" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** Four lines flush right, for right text alignment. */
+export function AlignRightIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 6h16M10 10.5h10M4 15h16M10 19.5h10" strokeWidth="1.8" />
+    </svg>
+  );
+}

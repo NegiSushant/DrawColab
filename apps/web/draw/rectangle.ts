@@ -1,6 +1,12 @@
 import type { Shape } from "./types";
-import { edgeRadius, roughCanvas, roughOptions, seedFromId } from "./rough";
-import { hasBackground, resolveStyle, styleAlpha } from "./style";
+import {
+  edgeRadius,
+  roughCanvas,
+  roughOptions,
+  roundRectPath,
+  seedFromId,
+} from "./rough";
+import { resolveStyle, styleAlpha } from "./style";
 
 export type RectShape = Extract<Shape, { type: "rect" }>;
 
@@ -84,28 +90,17 @@ export function drawRect(
   ctx.save();
   ctx.globalAlpha = styleAlpha(style);
 
-  roughCanvas(ctx).rectangle(
-    minX,
-    minY,
-    width,
-    height,
-    roughOptions(style, seedFromId(shape.id)),
-  );
+  const options = roughOptions(style, seedFromId(shape.id));
 
-  // rough.js has no rounded-rectangle primitive, so a rounded edge is drawn
-  // as a second pass over the same box.
   if (radius > 0) {
-    ctx.beginPath();
-    ctx.roundRect(minX, minY, width, height, radius);
-    ctx.strokeStyle = style.stroke;
-    ctx.lineWidth = style.strokeWidth;
-    ctx.setLineDash([]);
-    ctx.stroke();
-
-    if (hasBackground(style)) {
-      ctx.fillStyle = style.background;
-      ctx.fill();
-    }
+    // A rounded box is one rough path, so the corners wobble with the rest of
+    // the outline instead of sitting on top of it as a clean second shape.
+    roughCanvas(ctx).path(
+      roundRectPath(minX, minY, width, height, radius),
+      options,
+    );
+  } else {
+    roughCanvas(ctx).rectangle(minX, minY, width, height, options);
   }
 
   ctx.restore();

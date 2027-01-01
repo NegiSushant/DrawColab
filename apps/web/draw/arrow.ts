@@ -1,6 +1,6 @@
-import type { Shape } from "./types";
+import type { Point, Shape } from "./types";
 import { roughCanvas, roughOptions, seedFromId } from "./rough";
-import { resolveStyle, styleAlpha } from "./style";
+import { resolveStyle, styleAlpha, type ArrowType } from "./style";
 
 export type ArrowShape = Extract<Shape, { type: "arrow" }>;
 
@@ -18,6 +18,21 @@ export const ARROW_HIT_TOLERANCE = 6;
 
 /** Below this length (in px) the arrow is treated as a stray click. */
 export const ARROW_MIN_LENGTH = 4;
+
+/**
+ * The shaft as a list of points. Straight and curved arrows are a single
+ * segment; an elbow arrow turns once, at the corner nearest the start.
+ */
+export function arrowPath(shape: ArrowShape, type: ArrowType): Point[] {
+  const from = { x: shape.fromX, y: shape.fromY };
+  const to = { x: shape.toX, y: shape.toY };
+
+  if (type === "elbow") {
+    return [from, { x: to.x, y: from.y }, to];
+  }
+
+  return [from, to];
+}
 
 /** The two barbs of the head, as absolute points. */
 export function arrowHeadPoints(
@@ -48,6 +63,27 @@ export function isArrowLongEnough(shape: ArrowShape): boolean {
   );
 }
 
+/** Shortest distance from a point to a single segment. */
+function distanceToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+
+  if (lengthSquared === 0) return Math.hypot(px - ax, py - ay);
+
+  let t = ((px - ax) * dx + (py - ay) * dy) / lengthSquared;
+  t = Math.max(0, Math.min(1, t));
+
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
 /**
  * Shortest distance from a point to the arrow's shaft. The head is not
  * measured separately: it sits at the end of the shaft, so a hit near the
@@ -58,21 +94,17 @@ export function distanceToArrow(
   py: number,
   shape: ArrowShape,
 ): number {
-  const dx = shape.toX - shape.fromX;
-  const dy = shape.toY - shape.fromY;
-  const lengthSquared = dx * dx + dy * dy;
+  const points = arrowPath(shape, resolveStyle(shape.style).arrowType);
 
-  if (lengthSquared === 0) {
-    return Math.hypot(px - shape.fromX, py - shape.fromY);
+  let best = Infinity;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    best = Math.min(best, distanceToSegment(px, py, a.x, a.y, b.x, b.y));
   }
 
-  let t = ((px - shape.fromX) * dx + (py - shape.fromY) * dy) / lengthSquared;
-  t = Math.max(0, Math.min(1, t));
-
-  return Math.hypot(
-    px - (shape.fromX + t * dx),
-    py - (shape.fromY + t * dy),
-  );
+  return best;
 }
 
 /** Hit test used by the eraser. */
@@ -93,35 +125,46 @@ export function drawArrow(
   ctx: CanvasRenderingContext2D,
   shape: ArrowShape,
 ): void {
-  const [left, right] = arrowHeadPoints(shape);
   const style = resolveStyle(shape.style);
+  const points = arrowPath(shape, style.arrowType);
+  const options = roughOptions(style, seedFromId(shape.id));
 
   ctx.save();
   ctx.globalAlpha = styleAlpha(style);
 
-  roughCanvas(ctx).line(
-    shape.fromX,
-    shape.fromY,
-    shape.toX,
-    shape.toY,
-    roughOptions(style, seedFromId(shape.id)),
-  );
+  const rough = roughCanvas(ctx);
 
-  // The head is drawn straight, not hand-drawn: a wobbling arrowhead reads
-  // as a mistake rather than as a style.
-  ctx.strokeStyle = style.stroke;
-  ctx.fillStyle = style.stroke;
-  ctx.lineWidth = style.strokeWidth;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.setLineDash([]);
+  if (style.arrowType === "curved") {
+    rough.curve(
+      points.map((p) => [p.x, p.y]),
+      options,
+    );
+  } else {
+    rough.linearPath(
+      points.map((p) => [p.x, p.y]),
+      options,
+    );
+  }
 
-  ctx.beginPath();
-  ctx.moveTo(shape.toX, shape.toY);
-  ctx.lineTo(left.x, left.y);
-  ctx.lineTo(right.x, right.y);
-  ctx.closePath();
-  ctx.fill();
+  if (style.arrowheads === "end") {
+    const [left, right] = arrowHeadPoints(shape);
+
+    // The head is drawn straight, not hand-drawn: a wobbling arrowhead reads
+    // as a mistake rather than as a style.
+    ctx.strokeStyle = style.stroke;
+    ctx.fillStyle = style.stroke;
+    ctx.lineWidth = style.strokeWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.moveTo(shape.toX, shape.toY);
+    ctx.lineTo(left.x, left.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   ctx.restore();
 }

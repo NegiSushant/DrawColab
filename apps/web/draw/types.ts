@@ -58,5 +58,4 @@ export type Shape =
       x: number;
       y: number;
       text: string;
-      fontSize: number;
     } & Styled);
