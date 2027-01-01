@@ -14,6 +14,26 @@ import {
   measureText,
   updateText,
 } from "./text";
+import {
+  DEFAULT_VIEWPORT,
+  applyViewport,
+  panBy,
+  resetTransform,
+  screenToWorld,
+  worldToScreen,
+  zoomAt,
+  type Viewport,
+} from "./viewport";
+import {
+  DRAG_THRESHOLD,
+  boundsFromPoints,
+  drawMarquee,
+  drawSelection,
+  findShapeAt,
+  findShapesInBounds,
+  getSelectionBounds,
+  translateShapes,
+} from "./selection";
 
 export type { Point, Shape } from "./types";
 
@@ -36,6 +56,29 @@ export class Draw {
   private textEditorY = 0;
   private textEditorFocused = false;
 
+  private viewport: Viewport = { ...DEFAULT_VIEWPORT };
+
+  /** True while the hand tool is panning, or space is held. */
+  private isPanning = false;
+  private panLastX = 0;
+  private panLastY = 0;
+
+  /** The tool to restore when a temporary hand (space) is released. */
+  private toolBeforeSpace: Tool | null = null;
+
+  private selectedIds = new Set<string>();
+  private isMarquee = false;
+  private marqueeStart: Point = { x: 0, y: 0 };
+  private marqueeEnd: Point = { x: 0, y: 0 };
+  private marqueeIntersect = false;
+
+  /** Set once a drag on a selected shape passes the threshold. */
+  private isMovingSelection = false;
+  private moveLastWorld: Point = { x: 0, y: 0 };
+  private moveStartWorld: Point = { x: 0, y: 0 };
+  private moveOriginals: Shape[] = [];
+  private movePending = false;
+
   private socket: WebSocket;
 
   constructor(canvas: HTMLCanvasElement, roomId: string, socket: WebSocket) {
@@ -49,6 +92,8 @@ export class Draw {
     this.init();
     this.initHandlers();
     this.initMouseHandlers();
+    this.initKeyboardHandlers();
+    this.initWheelHandler();
   }
 
   destroy() {
@@ -56,6 +101,9 @@ export class Draw {
     this.canvas.removeEventListener("mouseup", this.mouseUpHandler);
     this.canvas.removeEventListener("mousemove", this.mouseMoveHandler);
     this.canvas.removeEventListener("dblclick", this.doubleClickHandler);
+    this.canvas.removeEventListener("wheel", this.wheelHandler);
+    window.removeEventListener("keydown", this.keyDownHandler);
+    window.removeEventListener("keyup", this.keyUpHandler);
     this.closeTextEditor(false);
   }
 
@@ -64,6 +112,15 @@ export class Draw {
     this.canvas.addEventListener("mouseup", this.mouseUpHandler);
     this.canvas.addEventListener("mousemove", this.mouseMoveHandler);
     this.canvas.addEventListener("dblclick", this.doubleClickHandler);
+  }
+
+  initWheelHandler() {
+    this.canvas.addEventListener("wheel", this.wheelHandler, { passive: false });
+  }
+
+  initKeyboardHandlers() {
+    window.addEventListener("keydown", this.keyDownHandler);
+    window.addEventListener("keyup", this.keyUpHandler);
   }
 
   async init() {
@@ -87,10 +144,10 @@ export class Draw {
       } else if (message.type === "update") {
         const shape = JSON.parse(message.message).shape;
         if (shape?.id) {
-          this.existingShape = updateText(
-            this.existingShape,
-            shape.id,
-            shape.text,
+          // A text edit carries only { id, text }; a move carries the whole
+          // shape. Merge either into the local copy.
+          this.existingShape = this.existingShape.map((existing) =>
+            existing.id === shape.id ? { ...existing, ...shape } : existing,
           );
           this.clearCanvas();
         }
@@ -106,18 +163,47 @@ export class Draw {
       | "line"
       | "arrow"
       | "erase"
-      | "text",
+      | "text"
+      | "hand"
+      | "select",
   ) {
     if (tool !== "text") {
       this.closeTextEditor(true);
     }
+
+    // Leaving the selection tool drops the selection.
+    if (tool !== "select" && this.selectedIds.size > 0) {
+      this.selectedIds.clear();
+      this.clearCanvas();
+    }
+
     this.selectedTool = tool;
+    this.updateCursor();
+  }
+
+  /** The cursor reflects what a drag would do right now. */
+  private updateCursor() {
+    if (this.isPanning || this.selectedTool === "hand") {
+      this.canvas.style.cursor = this.isPanning ? "grabbing" : "grab";
+      return;
+    }
+
+    if (this.selectedTool === "select") {
+      this.canvas.style.cursor = "default";
+      return;
+    }
+
+    this.canvas.style.cursor = "crosshair";
   }
 
   clearCanvas() {
+    resetTransform(this.ctx);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.ctx.fillStyle = "rgba(0, 0, 0)";
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // Everything below is drawn in world coordinates.
+    applyViewport(this.ctx, this.viewport);
 
     this.existingShape.map((shape) => {
       if (shape.type === "rect") {
@@ -150,12 +236,53 @@ export class Draw {
         drawText(this.ctx, shape);
       }
     });
+
+    // Selection chrome and the marquee are screen-space overlays.
+    resetTransform(this.ctx);
+    this.drawSelectionChrome();
+  }
+
+  /** Paints the selection box and, while dragging, the marquee. */
+  private drawSelectionChrome() {
+    if (this.selectedIds.size > 0) {
+      const selected = this.existingShape.filter(
+        (shape) => shape.id && this.selectedIds.has(shape.id),
+      );
+      const bounds = getSelectionBounds(selected);
+
+      if (bounds) {
+        drawSelection(this.ctx, bounds, (x, y) =>
+          worldToScreen(this.viewport, x, y),
+        );
+      }
+    }
+
+    if (this.isMarquee) {
+      drawMarquee(this.ctx, this.marqueeStart, this.marqueeEnd);
+    }
   }
 
   //when mouseclick on canvas
   mouseDownHandler = (event: MouseEvent) => {
     const x = event.clientX;
     const y = event.clientY;
+
+    // Middle mouse always pans, whatever tool is active.
+    if (event.button === 1 || this.selectedTool === "hand") {
+      event.preventDefault();
+      this.isPanning = true;
+      this.panLastX = x;
+      this.panLastY = y;
+      this.updateCursor();
+      return;
+    }
+
+    if (event.button !== 0) return;
+
+    if (this.selectedTool === "select") {
+      this.handleSelectMouseDown(x, y, event.shiftKey);
+      return;
+    }
 
     if (this.selectedTool === "text") {
       // Clicking away from the active editor commits it.
@@ -164,38 +291,138 @@ export class Draw {
         return;
       }
 
-      const hit = findTextAt(this.existingShape, x, y, this.ctx);
+      const world = screenToWorld(this.viewport, x, y);
+      const hit = findTextAt(this.existingShape, world.x, world.y, this.ctx);
       this.openTextEditor(hit ? hit.id : null, x, y, hit?.text ?? "");
       return;
     }
 
     this.startPrint = true;
 
-    this.startX = event.clientX;
-    this.startY = event.clientY;
+    // Shapes are stored in world coordinates, so the anchor is converted once
+    // here and every later comparison happens in world space.
+    const world = screenToWorld(this.viewport, x, y);
+
+    this.startX = world.x;
+    this.startY = world.y;
+
     if (this.selectedTool === "pencil") {
-      this.currentPencilPoints = [{ x: event.clientX, y: event.clientY }];
+      this.currentPencilPoints = [{ x: world.x, y: world.y }];
     }
 
     if (this.selectedTool === "erase") {
-      this.startX = x;
-      this.startY = y;
-      this.lastEraseX = x;
-      this.lastEraseY = y;
+      this.lastEraseX = world.x;
+      this.lastEraseY = world.y;
 
       // Optional: erase immediately on click
-      this.broadcastErase(this.EraseItem(x, y));
+      this.broadcastErase(this.EraseItem(world.x, world.y));
     }
   };
+  /**
+   * Selection mousedown: clicking a shape selects it (shift adds), clicking
+   * empty canvas starts a marquee. Dragging a selected shape moves it.
+   */
+  private handleSelectMouseDown(x: number, y: number, shiftKey: boolean) {
+    const world = screenToWorld(this.viewport, x, y);
+    const hit = findShapeAt(this.existingShape, world.x, world.y, this.ctx);
+
+    if (!hit || !hit.id) {
+      if (!shiftKey) this.selectedIds.clear();
+      this.isMarquee = true;
+      this.marqueeStart = { x, y };
+      this.marqueeEnd = { x, y };
+      this.clearCanvas();
+      return;
+    }
+
+    if (shiftKey) {
+      if (this.selectedIds.has(hit.id)) this.selectedIds.delete(hit.id);
+      else this.selectedIds.add(hit.id);
+    } else if (!this.selectedIds.has(hit.id)) {
+      this.selectedIds.clear();
+      this.selectedIds.add(hit.id);
+    }
+
+    // Arm a move; it only becomes one once the drag passes the threshold.
+    this.movePending = true;
+    this.isMovingSelection = false;
+    this.moveStartWorld = world;
+    this.moveLastWorld = world;
+    this.moveOriginals = this.existingShape.filter(
+      (shape) => shape.id && this.selectedIds.has(shape.id),
+    );
+
+    this.clearCanvas();
+  }
+
+  /** Selection mouseup: commits a marquee or a move. */
+  private handleSelectMouseUp(x: number, y: number) {
+    if (this.isMarquee) {
+      this.isMarquee = false;
+
+      const box = boundsFromPoints(
+        screenToWorld(this.viewport, this.marqueeStart.x, this.marqueeStart.y),
+        screenToWorld(this.viewport, x, y),
+      );
+
+      // Alt switches to intersect mode, matching Excalidraw.
+      const mode = this.marqueeIntersect ? "intersect" : "contain";
+      const caught = findShapesInBounds(this.existingShape, box, mode);
+
+      for (const shape of caught) {
+        if (shape.id) this.selectedIds.add(shape.id);
+      }
+
+      this.marqueeIntersect = false;
+      this.clearCanvas();
+      return;
+    }
+
+    if (this.isMovingSelection) {
+      this.commitMove();
+      return;
+    }
+
+    this.movePending = false;
+    this.moveOriginals = [];
+  }
+
+  /** Broadcasts the final position of every moved shape. */
+  private commitMove() {
+    const moved = this.existingShape.filter(
+      (shape) => shape.id && this.selectedIds.has(shape.id),
+    );
+
+    const originals = new Map(
+      this.moveOriginals
+        .filter((shape) => shape.id)
+        .map((shape) => [shape.id as string, shape]),
+    );
+
+    for (const shape of moved) {
+      const original = originals.get(shape.id as string);
+      if (!original) continue;
+
+      // Skip shapes that did not actually move.
+      if (JSON.stringify(original) === JSON.stringify(shape)) continue;
+
+      this.send({
+        type: "update",
+        message: JSON.stringify({ shape }),
+        roomId: this.roomId,
+      });
+    }
+
+    this.isMovingSelection = false;
+    this.movePending = false;
+    this.moveOriginals = [];
+  }
 
   //double click on an existing text to edit it, regardless of active tool
   doubleClickHandler = (event: MouseEvent) => {
-    const hit = findTextAt(
-      this.existingShape,
-      event.clientX,
-      event.clientY,
-      this.ctx,
-    );
+    const world = screenToWorld(this.viewport, event.clientX, event.clientY);
+
+    const hit = findTextAt(this.existingShape, world.x, world.y, this.ctx);
 
     if (!hit) return;
 
@@ -204,13 +431,26 @@ export class Draw {
 
   //when mousereliease from the canvas
   mouseUpHandler = (event: MouseEvent) => {
+    if (this.isPanning) {
+      this.isPanning = false;
+      this.updateCursor();
+      return;
+    }
+
+    if (this.selectedTool === "select") {
+      this.handleSelectMouseUp(event.clientX, event.clientY);
+      return;
+    }
+
     if (!this.startPrint) return;
     if (this.selectedTool === "text") return;
 
     this.startPrint = false;
 
-    const endX = event.clientX;
-    const endY = event.clientY;
+    const world = screenToWorld(this.viewport, event.clientX, event.clientY);
+
+    const endX = world.x;
+    const endY = world.y;
 
     const x = Math.min(this.startX, endX);
     const y = Math.min(this.startY, endY);
@@ -287,11 +527,30 @@ export class Draw {
 
   //when mouse move after the click on the canvas
   mouseMoveHandler = (event: MouseEvent) => {
+    if (this.isPanning) {
+      const dx = event.clientX - this.panLastX;
+      const dy = event.clientY - this.panLastY;
+
+      this.panLastX = event.clientX;
+      this.panLastY = event.clientY;
+
+      this.viewport = panBy(this.viewport, dx, dy);
+      this.clearCanvas();
+      return;
+    }
+
+    if (this.selectedTool === "select") {
+      this.handleSelectMouseMove(event.clientX, event.clientY, event.altKey);
+      return;
+    }
+
     if (this.selectedTool === "text") return;
 
     if (this.startPrint) {
-      const currentX = event.clientX;
-      const currentY = event.clientY;
+      const world = screenToWorld(this.viewport, event.clientX, event.clientY);
+
+      const currentX = world.x;
+      const currentY = world.y;
 
       const x = Math.min(this.startX, currentX);
       const y = Math.min(this.startY, currentY);
@@ -342,6 +601,129 @@ export class Draw {
       }
     }
   };
+
+  /** Selection mousemove: grows the marquee or drags the selection. */
+  private handleSelectMouseMove(x: number, y: number, altKey: boolean) {
+    if (this.isMarquee) {
+      this.marqueeEnd = { x, y };
+      this.marqueeIntersect = altKey;
+      this.clearCanvas();
+      return;
+    }
+
+    if (!this.movePending) return;
+
+    const world = screenToWorld(this.viewport, x, y);
+
+    if (!this.isMovingSelection) {
+      // Compare in screen space so the threshold feels the same at any zoom.
+      const startScreen = worldToScreen(
+        this.viewport,
+        this.moveStartWorld.x,
+        this.moveStartWorld.y,
+      );
+
+      if (Math.hypot(x - startScreen.x, y - startScreen.y) < DRAG_THRESHOLD) {
+        return;
+      }
+
+      this.isMovingSelection = true;
+    }
+
+    const dx = world.x - this.moveLastWorld.x;
+    const dy = world.y - this.moveLastWorld.y;
+
+    this.moveLastWorld = world;
+
+    this.existingShape = translateShapes(
+      this.existingShape,
+      this.selectedIds,
+      dx,
+      dy,
+    );
+
+    this.clearCanvas();
+  }
+
+  /**
+   * Wheel: plain scroll pans, Ctrl/Cmd+scroll zooms about the cursor. This
+   * matches Excalidraw and keeps trackpad two-finger scrolling as panning.
+   */
+  wheelHandler = (event: WheelEvent) => {
+    event.preventDefault();
+
+    if (event.ctrlKey || event.metaKey) {
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      this.viewport = zoomAt(
+        this.viewport,
+        event.clientX,
+        event.clientY,
+        factor,
+      );
+    } else {
+      this.viewport = panBy(this.viewport, -event.deltaX, -event.deltaY);
+    }
+
+    this.clearCanvas();
+  };
+
+  /**
+   * Space held engages the hand temporarily and restores the previous tool on
+   * release. Delete/Backspace removes the selection.
+   */
+  keyDownHandler = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (event.code === "Space" && !event.repeat) {
+      if (this.selectedTool !== "hand") {
+        event.preventDefault();
+        this.toolBeforeSpace = this.selectedTool;
+        this.selectedTool = "hand";
+        this.updateCursor();
+      }
+      return;
+    }
+
+    if (event.key === "Delete" || event.key === "Backspace") {
+      if (this.selectedIds.size === 0) return;
+      event.preventDefault();
+      this.deleteSelection();
+      return;
+    }
+
+    if (event.key === "Escape" && this.selectedIds.size > 0) {
+      this.selectedIds.clear();
+      this.clearCanvas();
+    }
+  };
+
+  keyUpHandler = (event: KeyboardEvent) => {
+    if (event.code !== "Space") return;
+    if (!this.toolBeforeSpace) return;
+
+    this.selectedTool = this.toolBeforeSpace;
+    this.toolBeforeSpace = null;
+    this.updateCursor();
+  };
+
+  /** Removes every selected shape locally and tells the room. */
+  private deleteSelection() {
+    const ids = [...this.selectedIds];
+    if (ids.length === 0) return;
+
+    this.existingShape = applyErase(this.existingShape, ids);
+    this.selectedIds.clear();
+    this.broadcastErase(ids);
+    this.clearCanvas();
+  }
 
   //Drawing Rectangle shape
   drawRectangle(startX: number, startY: number, width: number, height: number) {
@@ -414,11 +796,19 @@ export class Draw {
   /**
    * Opens the inline text editor at (x, y). When `id` is null a new text shape
    * is created on commit; otherwise the existing shape is updated.
+   *
+   * `x`/`y` are screen coordinates for placing the textarea; the shape itself
+   * is stored in world coordinates.
    */
   openTextEditor(id: string | null, x: number, y: number, initial: string) {
     this.closeTextEditor(true);
 
     const fontSize = TEXT_FONT_SIZE;
+
+    // The textarea lives in the DOM, so it is positioned and scaled in screen
+    // space while the shape it edits stays in world space.
+    const world = screenToWorld(this.viewport, x, y);
+    const zoom = this.viewport.zoom;
 
     const textarea = document.createElement("textarea");
     textarea.value = initial;
@@ -437,8 +827,8 @@ export class Draw {
       background: "transparent",
       color: "white",
       caretColor: "white",
-      font: fontString(fontSize),
-      lineHeight: `${lineHeight(fontSize)}px`,
+      font: fontString(fontSize * zoom),
+      lineHeight: `${lineHeight(fontSize) * zoom}px`,
       whiteSpace: "pre",
       zIndex: "10",
     });
@@ -453,8 +843,8 @@ export class Draw {
 
     this.textEditor = textarea;
     this.editingTextId = id;
-    this.textEditorX = x;
-    this.textEditorY = y;
+    this.textEditorX = world.x;
+    this.textEditorY = world.y;
 
     const resize = () => {
       const { width, height } = measureText(
@@ -462,8 +852,8 @@ export class Draw {
         fontSize,
         this.ctx,
       );
-      textarea.style.width = `${width + fontSize}px`;
-      textarea.style.height = `${height}px`;
+      textarea.style.width = `${(width + fontSize) * zoom}px`;
+      textarea.style.height = `${height * zoom}px`;
     };
 
     resize();
@@ -584,7 +974,13 @@ export class Draw {
 
   //Erase items or figures
   EraseItem(x: number, y: number): string[] {
-    const { remaining, erasedIds } = eraseAt(this.existingShape, x, y);
+    const { remaining, erasedIds } = eraseAt(
+      this.existingShape,
+      x,
+      y,
+      undefined,
+      this.ctx,
+    );
     this.existingShape = remaining;
 
     if (erasedIds.length > 0) {
@@ -606,6 +1002,9 @@ export class Draw {
       lastY,
       currentX,
       currentY,
+      undefined,
+      undefined,
+      this.ctx,
     );
 
     this.existingShape = remaining;

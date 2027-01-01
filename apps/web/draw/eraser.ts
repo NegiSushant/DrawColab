@@ -1,5 +1,6 @@
 ﻿import type { Shape } from "./types";
 import { isPointInArrow } from "./arrow";
+import { isPointInText } from "./text";
 
 export type Point = { x: number; y: number };
 
@@ -35,12 +36,16 @@ export function distanceToSegment(
 /**
  * Hit test: is the point (x, y) close enough to `shape` to erase it?
  * Each shape type has its own geometry; `tolerance` grows the hit area.
+ *
+ * `ctx` is only needed for text, which must be measured to know its bounds.
+ * Without it, text falls back to an estimated width.
  */
 export function isPointInShape(
   x: number,
   y: number,
   shape: Shape,
   tolerance: number = ERASE_TOLERANCE,
+  ctx?: CanvasRenderingContext2D | null,
 ): boolean {
   switch (shape.type) {
     case "rect": {
@@ -103,6 +108,9 @@ export function isPointInShape(
     case "arrow":
       return isPointInArrow(x, y, shape, tolerance);
 
+    case "text":
+      return isPointInText(x, y, shape, ctx, tolerance);
+
     case "pencil": {
       const points = shape.points;
       if (points.length === 0) return false;
@@ -137,11 +145,12 @@ export function eraseAt(
   x: number,
   y: number,
   tolerance: number = ERASE_TOLERANCE,
+  ctx?: CanvasRenderingContext2D | null,
 ): { remaining: Shape[]; erasedIds: string[] } {
   const erasedIds: string[] = [];
 
   const remaining = shapes.filter((shape) => {
-    if (isPointInShape(x, y, shape, tolerance)) {
+    if (isPointInShape(x, y, shape, tolerance, ctx)) {
       if (shape.id) erasedIds.push(shape.id);
       return false;
     }
@@ -164,9 +173,10 @@ export function eraseAlongPath(
   currentY: number,
   tolerance: number = ERASE_TOLERANCE,
   stepSize: number = ERASE_STEP_SIZE,
+  ctx?: CanvasRenderingContext2D | null,
 ): { remaining: Shape[]; erasedIds: string[] } {
   if (lastX === null || lastY === null) {
-    return eraseAt(shapes, currentX, currentY, tolerance);
+    return eraseAt(shapes, currentX, currentY, tolerance, ctx);
   }
 
   const dx = currentX - lastX;
@@ -183,7 +193,7 @@ export function eraseAlongPath(
     const x = lastX + dx * t;
     const y = lastY + dy * t;
 
-    const result = eraseAt(remaining, x, y, tolerance);
+    const result = eraseAt(remaining, x, y, tolerance, ctx);
     remaining = result.remaining;
     result.erasedIds.forEach((id) => erasedIds.add(id));
   }

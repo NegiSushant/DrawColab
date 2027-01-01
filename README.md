@@ -155,7 +155,7 @@ The drawing engine lives in `apps/web/draw/`. Each tool owns its own module so a
 
 Two things are worth knowing before you extend it:
 
-**The eraser has an explicit switch over shape types.** `isPointInShape` in `eraser.ts` ends in `default: return false`, so a new shape type is invisible to the eraser until you add a case for it. Miss this and the shape can be drawn but never removed.
+**The eraser has an explicit switch over shape types.** `isPointInShape` in `eraser.ts` ends in `default: return false`, so a new shape type is invisible to the eraser until you add a case for it. Miss this and the shape can be drawn but never removed. Text needs the canvas context passed in, because it has to be measured to know its bounds.
 
 **Shapes are stored as one JSON blob per row.** The `Chat` table holds a `message` column containing `{"shape": {...}}`, and the shape's own `id` doubles as the row's primary key. That is what lets `update` and `erase` address a shape directly.
 

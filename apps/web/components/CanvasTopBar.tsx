@@ -6,9 +6,11 @@ import {
   ArrowIcon,
   CircleIcon,
   EraserIcon,
+  HandIcon,
   LineIcon,
   PenIcon,
   RectIcon,
+  SelectIcon,
   TextIcon,
 } from "./ui/icons";
 
@@ -20,6 +22,8 @@ type ToolDef = {
 };
 
 const TOOLS: ToolDef[] = [
+  { id: "select", label: "Select", shortcut: "V", Icon: SelectIcon },
+  { id: "hand", label: "Hand", shortcut: "H", Icon: HandIcon },
   { id: "pencil", label: "Pen", shortcut: "P", Icon: PenIcon },
   { id: "rect", label: "Rectangle", shortcut: "R", Icon: RectIcon },
   { id: "circle", label: "Ellipse", shortcut: "O", Icon: CircleIcon },

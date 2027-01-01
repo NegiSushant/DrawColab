@@ -88,6 +88,27 @@ export function TextIcon(props: IconProps) {
   );
 }
 
+export function HandIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path
+        d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-3.9-1.9l-3-3.8a1.6 1.6 0 0 1 2.4-2.1L9 14.5V8a1.5 1.5 0 0 0-3 0"
+        {...fill}
+      />
+      <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-3.9-1.9l-3-3.8a1.6 1.6 0 0 1 2.4-2.1L9 14.5V8a1.5 1.5 0 0 0-3 0" />
+    </svg>
+  );
+}
+
+export function SelectIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 3.5l12 8.5-5.2 1.2L10.5 19 6 3.5Z" {...fill} />
+      <path d="M6 3.5l12 8.5-5.2 1.2L10.5 19 6 3.5Z" />
+    </svg>
+  );
+}
+
 export function PlusIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>
