@@ -1,10 +1,13 @@
 import { Tool } from "../components/Canvas";
 import { getExistingShapes } from "./http";
-import getStroke from "perfect-freehand";
 import { v4 as uuidv4 } from "uuid";
 import type { Point, Shape } from "./types";
 import { applyErase, eraseAlongPath as eraseAlongPathUtil, eraseAt } from "./eraser";
 import { drawArrow, isArrowLongEnough } from "./arrow";
+import { createEllipse, drawEllipse } from "./ellipse";
+import { createLine, drawLine, isLineLongEnough } from "./line";
+import { createPencil, drawPencil, isPencilLongEnough } from "./pencil";
+import { createRect, drawRect } from "./rectangle";
 import {
   TEXT_FONT_SIZE,
   drawText,
@@ -34,6 +37,8 @@ import {
   getSelectionBounds,
   translateShapes,
 } from "./selection";
+import { getCurrentStyle } from "./styleStore";
+import { resolveStyle, type ShapeStyle } from "./style";
 
 export type { Point, Shape } from "./types";
 
@@ -151,6 +156,20 @@ export class Draw {
           );
           this.clearCanvas();
         }
+      } else if (message.type === "reorder") {
+        const order: string[] = message.shapeIds ?? [];
+        if (order.length === 0) return;
+
+        // The sender's array is the paint order; rebuild ours to match.
+        const rank = new Map(order.map((id, index) => [id, index]));
+
+        this.existingShape = [...this.existingShape].sort((a, b) => {
+          const ra = a.id ? (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+          const rb = b.id ? (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+          return ra - rb;
+        });
+
+        this.clearCanvas();
       }
     };
   }
@@ -207,32 +226,23 @@ export class Draw {
 
     this.existingShape.map((shape) => {
       if (shape.type === "rect") {
-        this.ctx.strokeStyle = "rgba(255, 255, 255)";
-        this.drawRectangle(
-          shape.startX,
-          shape.startY,
-          shape.width,
-          shape.height,
-        );
+        drawRect(this.ctx, shape);
       } else if (shape.type === "circle") {
-        this.drawEllipse(shape.startX, shape.startY, shape.height, shape.width);
+        drawEllipse(this.ctx, shape);
       } else if (shape.type === "line") {
-        this.drawLine(shape.fromX, shape.fromY, shape.toX, shape.toY);
+        drawLine(this.ctx, shape);
       } else if (shape.type === "arrow") {
-        this.ctx.strokeStyle = "rgba(255, 255, 255)";
-        this.ctx.fillStyle = "rgba(255, 255, 255)";
         drawArrow(this.ctx, shape);
       } else if (
         shape.type === "pencil" &&
         Array.isArray(shape.points) &&
         shape.points.length > 0
       ) {
-        this.drawPencil(shape.points);
+        drawPencil(this.ctx, shape);
       } else if (shape.type === "text") {
         // Skip the shape currently being edited; the textarea shows it instead.
         if (shape.id && shape.id === this.editingTextId) return;
 
-        this.ctx.fillStyle = "rgba(255, 255, 255)";
         drawText(this.ctx, shape);
       }
     });
@@ -452,43 +462,21 @@ export class Draw {
     const endX = world.x;
     const endY = world.y;
 
-    const x = Math.min(this.startX, endX);
-    const y = Math.min(this.startY, endY);
-
-    const width = Math.abs(endX - this.startX);
-    const height = Math.abs(endY - this.startY);
-
     const selectedTool: Tool = this.selectedTool;
 
     let shape: Shape | null = null;
 
     if (selectedTool === "rect") {
-      shape = {
-        id: uuidv4(),
-        type: "rect",
-        startX: x,
-        startY: y,
-        width: width,
-        height: height,
-      };
+      shape = createRect(uuidv4(), this.startX, this.startY, endX, endY);
     } else if (selectedTool === "circle") {
-      shape = {
-        id: uuidv4(),
-        type: "circle",
-        startX: x,
-        startY: y,
-        height: height,
-        width: width,
-      };
+      shape = createEllipse(uuidv4(), this.startX, this.startY, endX, endY);
     } else if (selectedTool === "line") {
-      shape = {
-        id: uuidv4(),
-        type: "line",
-        fromX: this.startX,
-        fromY: this.startY,
-        toX: endX,
-        toY: endY,
-      };
+      const line = createLine(uuidv4(), this.startX, this.startY, endX, endY);
+
+      // A click without a drag would leave an invisible line behind.
+      if (!isLineLongEnough(line)) return;
+
+      shape = line;
     } else if (selectedTool === "arrow") {
       const arrow = {
         id: uuidv4(),
@@ -504,18 +492,22 @@ export class Draw {
 
       shape = arrow;
     } else if (selectedTool === "pencil") {
-      shape = {
-        id: uuidv4(),
-        type: "pencil",
-        points: this.currentPencilPoints,
-      };
+      const pencil = createPencil(uuidv4(), this.currentPencilPoints);
       this.currentPencilPoints = [];
+
+      // A click without a drag would leave an invisible dot behind.
+      if (!isPencilLongEnough(pencil)) return;
+
+      shape = pencil;
     } else if (selectedTool === "erase") {
       this.startX = 0;
       this.startY = 0;
       return;
     }
     if (!shape) return;
+
+    // Every new shape takes the style currently chosen in the panel.
+    shape = { ...shape, style: getCurrentStyle() };
 
     this.existingShape.push(shape);
     this.send({
@@ -552,26 +544,26 @@ export class Draw {
       const currentX = world.x;
       const currentY = world.y;
 
-      const x = Math.min(this.startX, currentX);
-      const y = Math.min(this.startY, currentY);
-
-      const width = Math.abs(currentX - this.startX);
-      const height = Math.abs(currentY - this.startY);
-
       this.clearCanvas();
-      this.drawPencil(this.currentPencilPoints);
-      this.ctx.strokeStyle = "rgba(255,255,255)";
 
       const selectedTool = this.selectedTool;
 
       if (selectedTool === "rect") {
-        this.drawRectangle(x, y, width, height);
+        drawRect(
+          this.ctx,
+          createRect(null, this.startX, this.startY, currentX, currentY),
+        );
       } else if (selectedTool === "circle") {
-        this.drawEllipse(x, y, height, width);
+        drawEllipse(
+          this.ctx,
+          createEllipse(null, this.startX, this.startY, currentX, currentY),
+        );
       } else if (selectedTool === "line") {
-        this.drawLine(this.startX, this.startY, currentX, currentY);
+        drawLine(
+          this.ctx,
+          createLine(null, this.startX, this.startY, currentX, currentY),
+        );
       } else if (selectedTool === "arrow") {
-        this.ctx.fillStyle = "rgba(255,255,255)";
         drawArrow(this.ctx, {
           id: null,
           type: "arrow",
@@ -585,7 +577,10 @@ export class Draw {
           x: currentX,
           y: currentY,
         });
-        return;
+        drawPencil(
+          this.ctx,
+          createPencil(null, this.currentPencilPoints),
+        );
       } else if (selectedTool === "erase") {
         const erasedIds = this.eraseAlongPath(
           this.lastEraseX,
@@ -723,74 +718,6 @@ export class Draw {
     this.selectedIds.clear();
     this.broadcastErase(ids);
     this.clearCanvas();
-  }
-
-  //Drawing Rectangle shape
-  drawRectangle(startX: number, startY: number, width: number, height: number) {
-    this.ctx.strokeRect(startX, startY, width, height);
-  }
-
-  //Drawing the line shape
-  drawLine(fromX: number, fromY: number, toX: number, toY: number) {
-    this.ctx.beginPath();
-    this.ctx.moveTo(fromX, fromY);
-    this.ctx.lineTo(toX, toY);
-    this.ctx.stroke();
-  }
-  //drawing ellipse/circle
-  drawEllipse(startX: number, startY: number, height: number, width: number) {
-    // const radius = Math.max(height, width) / 2;
-    // this.ctx.beginPath();
-    // this.ctx.ellipse(
-    //   startX,
-    //   startY,
-    //   width < 0 ? 1 : width,
-    //   height < 0 ? 1 : height,
-    //   0,
-    //   0,
-    //   2 * Math.PI,
-    // );
-    // this.ctx.stroke();
-
-    const centerX = startX + width / 2;
-    const centerY = startY + height / 2;
-
-    const radiusX = width / 2;
-    const radiusY = height / 2;
-
-    this.ctx.beginPath();
-    this.ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
-    this.ctx.stroke();
-  }
-
-  //drawing pencil/free drawing
-  drawPencil(points: Point[]) {
-    if (points.length < 2) return;
-
-    const stroke = getStroke(
-      points.map((p) => [p.x, p.y]),
-      {
-        size: 5,
-        thinning: 0.6,
-        smoothing: 0.5,
-        streamline: 0.5,
-        easing: (t) => Math.sin((t * Math.PI) / 2),
-        simulatePressure: true,
-        last: true,
-      },
-    );
-
-    const ctx = this.ctx;
-    ctx.fillStyle = "white";
-    ctx.beginPath();
-
-    stroke.forEach(([x, y], i) => {
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-
-    ctx.closePath();
-    ctx.fill();
   }
 
   /**
@@ -953,6 +880,7 @@ export class Draw {
       y: this.textEditorY,
       text,
       fontSize: TEXT_FONT_SIZE,
+      style: getCurrentStyle(),
     };
 
     this.existingShape.push(shape);
@@ -1022,6 +950,131 @@ export class Draw {
     this.send({
       type: "erase",
       shapeIds,
+      roomId: this.roomId,
+    });
+  }
+
+  /**
+   * Empties the board for everyone in the room. Returns how many shapes were
+   * removed so the caller can report it.
+   */
+  clearAll(): number {
+    const ids = this.existingShape
+      .map((shape) => shape.id)
+      .filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return 0;
+
+    this.existingShape = [];
+    this.selectedIds.clear();
+    this.closeTextEditor(false);
+    this.clearCanvas();
+    this.broadcastErase(ids);
+
+    return ids.length;
+  }
+
+  /** The ids of the shapes currently selected. */
+  getSelectedIds(): string[] {
+    return [...this.selectedIds];
+  }
+
+  /**
+   * The style the panel should show: the selection's own style when there is
+   * one, otherwise the style new shapes will be drawn with.
+   */
+  getActiveStyle(): ShapeStyle {
+    const selected = this.existingShape.filter(
+      (shape) => shape.id && this.selectedIds.has(shape.id),
+    );
+
+    if (selected.length === 0) return getCurrentStyle();
+
+    // With several shapes selected, show the first one's style.
+    return resolveStyle(selected[0]!.style);
+  }
+
+  /**
+   * Applies a style change to every selected shape and broadcasts it. With
+   * nothing selected the change only affects the next shape drawn.
+   */
+  applyStyleToSelection(patch: Partial<ShapeStyle>): void {
+    const selected = this.existingShape.filter(
+      (shape) => shape.id && this.selectedIds.has(shape.id),
+    );
+
+    if (selected.length === 0) return;
+
+    const updates: Shape[] = [];
+
+    this.existingShape = this.existingShape.map((shape) => {
+      if (!shape.id || !this.selectedIds.has(shape.id)) return shape;
+
+      const next = { ...shape, style: { ...resolveStyle(shape.style), ...patch } };
+      updates.push(next);
+      return next;
+    });
+
+    this.clearCanvas();
+
+    for (const shape of updates) {
+      this.send({
+        type: "update",
+        message: JSON.stringify({ shape }),
+        roomId: this.roomId,
+      });
+    }
+  }
+
+  /**
+   * Moves the selection one step through the paint order. Shapes are painted
+   * in array order, so "forward" means later in the array.
+   */
+  reorderSelection(direction: "front" | "back" | "forward" | "backward"): void {
+    if (this.selectedIds.size === 0) return;
+
+    const isSelected = (shape: Shape) =>
+      Boolean(shape.id && this.selectedIds.has(shape.id));
+
+    const selected = this.existingShape.filter(isSelected);
+    const rest = this.existingShape.filter((shape) => !isSelected(shape));
+
+    if (selected.length === 0) return;
+
+    let next: Shape[];
+
+    if (direction === "front") {
+      next = [...rest, ...selected];
+    } else if (direction === "back") {
+      next = [...selected, ...rest];
+    } else {
+      // Step each selected shape one slot, walking in the direction of travel
+      // so a multi-shape selection keeps its internal order.
+      next = [...this.existingShape];
+      const step = direction === "forward" ? 1 : -1;
+      const order =
+        step === 1
+          ? [...next.keys()].reverse()
+          : [...next.keys()];
+
+      for (const i of order) {
+        const j = i + step;
+        if (j < 0 || j >= next.length) continue;
+        if (isSelected(next[i]!) && !isSelected(next[j]!)) {
+          const a = next[i]!;
+          const b = next[j]!;
+          next[i] = b;
+          next[j] = a;
+        }
+      }
+    }
+
+    this.existingShape = next;
+    this.clearCanvas();
+
+    // The paint order is the array order, so the whole board is re-sent.
+    this.send({
+      type: "reorder",
+      shapeIds: next.map((shape) => shape.id).filter(Boolean),
       roomId: this.roomId,
     });
   }

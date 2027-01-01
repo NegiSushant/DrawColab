@@ -57,9 +57,8 @@ roomRoute.get("/chat/:roomId", async (req: Request, res: Response) => {
       where: {
         roomId: roomId,
       },
-      orderBy: {
-        id: "desc",
-      },
+      // Paint order: lowest z-index first, so later shapes draw on top.
+      orderBy: [{ zIndex: "asc" }, { id: "asc" }],
       take: 500,
     });
 

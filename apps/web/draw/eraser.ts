@@ -1,5 +1,9 @@
 ﻿import type { Shape } from "./types";
 import { isPointInArrow } from "./arrow";
+import { isPointInEllipse } from "./ellipse";
+import { isPointInLine } from "./line";
+import { isPointInPencil } from "./pencil";
+import { isPointInRect } from "./rectangle";
 import { isPointInText } from "./text";
 
 export type Point = { x: number; y: number };
@@ -48,62 +52,14 @@ export function isPointInShape(
   ctx?: CanvasRenderingContext2D | null,
 ): boolean {
   switch (shape.type) {
-    case "rect": {
-      const startX = Math.min(shape.startX, shape.startX + shape.width);
-      const endX = Math.max(shape.startX, shape.startX + shape.width);
-      const startY = Math.min(shape.startY, shape.startY + shape.height);
-      const endY = Math.max(shape.startY, shape.startY + shape.height);
+    case "rect":
+      return isPointInRect(x, y, shape, tolerance);
 
-      return (
-        x >= startX - tolerance &&
-        x <= endX + tolerance &&
-        y >= startY - tolerance &&
-        y <= endY + tolerance
-      );
-    }
+    case "circle":
+      return isPointInEllipse(x, y, shape, tolerance);
 
-    case "circle": {
-      const centerX = shape.startX + shape.width / 2;
-      const centerY = shape.startY + shape.height / 2;
-      const radiusX = shape.width / 2 + tolerance;
-      const radiusY = shape.height / 2 + tolerance;
-
-      if (radiusX <= 0 || radiusY <= 0) return false;
-
-      const dx = x - centerX;
-      const dy = y - centerY;
-
-      return (
-        (dx * dx) / (radiusX * radiusX) + (dy * dy) / (radiusY * radiusY) <= 1
-      );
-    }
-
-    case "line": {
-      const lineLength = Math.hypot(
-        shape.toX - shape.fromX,
-        shape.toY - shape.fromY,
-      );
-
-      if (lineLength === 0) {
-        return Math.hypot(x - shape.fromX, y - shape.fromY) <= tolerance;
-      }
-
-      const distance =
-        Math.abs(
-          (shape.toY - shape.fromY) * x -
-            (shape.toX - shape.fromX) * y +
-            shape.toX * shape.fromY -
-            shape.toY * shape.fromX,
-        ) / lineLength;
-
-      const withinLineBounds =
-        x >= Math.min(shape.fromX, shape.toX) - tolerance &&
-        x <= Math.max(shape.fromX, shape.toX) + tolerance &&
-        y >= Math.min(shape.fromY, shape.toY) - tolerance &&
-        y <= Math.max(shape.fromY, shape.toY) + tolerance;
-
-      return distance <= tolerance && withinLineBounds;
-    }
+    case "line":
+      return isPointInLine(x, y, shape, tolerance);
 
     case "arrow":
       return isPointInArrow(x, y, shape, tolerance);
@@ -111,25 +67,8 @@ export function isPointInShape(
     case "text":
       return isPointInText(x, y, shape, ctx, tolerance);
 
-    case "pencil": {
-      const points = shape.points;
-      if (points.length === 0) return false;
-
-      if (points.length === 1) {
-        const only = points[0]!;
-        return Math.hypot(only.x - x, only.y - y) <= tolerance;
-      }
-
-      for (let i = 0; i < points.length - 1; i++) {
-        const a = points[i]!;
-        const b = points[i + 1]!;
-        if (distanceToSegment(x, y, a.x, a.y, b.x, b.y) <= tolerance) {
-          return true;
-        }
-      }
-
-      return false;
-    }
+    case "pencil":
+      return isPointInPencil(x, y, shape, tolerance);
 
     default:
       return false;

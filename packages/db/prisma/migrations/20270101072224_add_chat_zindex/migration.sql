@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Chat" ADD COLUMN     "zIndex" INTEGER NOT NULL DEFAULT 0;

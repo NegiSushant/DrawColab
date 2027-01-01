@@ -41,6 +41,8 @@ model Chat {
   roomId    Int
   message   String
   userId    String
+  /// Paint order within the room. Higher is drawn later, so on top.
+  zIndex    Int          @default(0)
   room      Room      @relation(fields: [roomId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
 }

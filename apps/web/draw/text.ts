@@ -1,4 +1,5 @@
 import type { Shape } from "./types";
+import { resolveStyle, styleAlpha } from "./style";
 
 /** Excalidraw's default font size for the "S" (small) text preset. */
 export const TEXT_FONT_SIZE = 20;
@@ -106,7 +107,8 @@ export function findTextAt(
 }
 
 /**
- * Paints a text block. `ctx` must already have its fillStyle set.
+ * Paints a text block using the shape's own style. Text is filled, so the
+ * stroke colour becomes the glyph colour.
  */
 export function drawText(
   ctx: CanvasRenderingContext2D,
@@ -114,6 +116,11 @@ export function drawText(
 ): void {
   const lines = splitLines(shape.text);
   const step = lineHeight(shape.fontSize);
+  const style = resolveStyle(shape.style);
+
+  ctx.save();
+  ctx.globalAlpha = styleAlpha(style);
+  ctx.fillStyle = style.stroke;
 
   ctx.font = fontString(shape.fontSize);
   ctx.textBaseline = "top";
@@ -122,6 +129,8 @@ export function drawText(
   lines.forEach((line, index) => {
     ctx.fillText(line, shape.x, shape.y + index * step);
   });
+
+  ctx.restore();
 }
 
 /**

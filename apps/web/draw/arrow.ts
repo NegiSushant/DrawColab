@@ -1,4 +1,6 @@
 import type { Shape } from "./types";
+import { roughCanvas, roughOptions, seedFromId } from "./rough";
+import { resolveStyle, styleAlpha } from "./style";
 
 export type ArrowShape = Extract<Shape, { type: "arrow" }>;
 
@@ -84,23 +86,35 @@ export function isPointInArrow(
 }
 
 /**
- * Paints the arrow. `ctx` must already have its strokeStyle set; the head is
- * filled with the same colour so the tip reads as solid.
+ * Paints the arrow using the shape's own style. The head is filled with the
+ * stroke colour so the tip reads as solid.
  */
 export function drawArrow(
   ctx: CanvasRenderingContext2D,
   shape: ArrowShape,
 ): void {
   const [left, right] = arrowHeadPoints(shape);
+  const style = resolveStyle(shape.style);
 
-  ctx.lineWidth = ARROW_STROKE_WIDTH;
+  ctx.save();
+  ctx.globalAlpha = styleAlpha(style);
+
+  roughCanvas(ctx).line(
+    shape.fromX,
+    shape.fromY,
+    shape.toX,
+    shape.toY,
+    roughOptions(style, seedFromId(shape.id)),
+  );
+
+  // The head is drawn straight, not hand-drawn: a wobbling arrowhead reads
+  // as a mistake rather than as a style.
+  ctx.strokeStyle = style.stroke;
+  ctx.fillStyle = style.stroke;
+  ctx.lineWidth = style.strokeWidth;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-
-  ctx.beginPath();
-  ctx.moveTo(shape.fromX, shape.fromY);
-  ctx.lineTo(shape.toX, shape.toY);
-  ctx.stroke();
+  ctx.setLineDash([]);
 
   ctx.beginPath();
   ctx.moveTo(shape.toX, shape.toY);
@@ -108,4 +122,6 @@ export function drawArrow(
   ctx.lineTo(right.x, right.y);
   ctx.closePath();
   ctx.fill();
+
+  ctx.restore();
 }

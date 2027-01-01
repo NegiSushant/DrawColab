@@ -93,11 +93,18 @@ wss.on("connection", function connection(ws, request) {
       const message = parsedData.message;
       const shapeId = JSON.parse(message).shape?.id;
 
+      // New shapes go on top, so the next z-index is one past the current max.
+      const top = await prismaClient.chat.aggregate({
+        where: { roomId: Number(roomId) },
+        _max: { zIndex: true },
+      });
+
       await prismaClient.chat.create({
         data: {
           roomId: Number(roomId),
           message,
           userId,
+          zIndex: (top._max.zIndex ?? 0) + 1,
           ...(shapeId ? { id: shapeId } : {}),
         },
       });
@@ -136,6 +143,36 @@ wss.on("connection", function connection(ws, request) {
             JSON.stringify({
               type: "update",
               message,
+              roomId,
+            }),
+          );
+        }
+      });
+    }
+
+    if (parsedData.type === "reorder") {
+      const roomId = parsedData.roomId;
+      const shapeIds: string[] = parsedData.shapeIds ?? [];
+
+      if (shapeIds.length === 0) return;
+
+      // The client sends the full paint order, so the index in the array is
+      // the z-index. One transaction keeps the order consistent.
+      await prismaClient.$transaction(
+        shapeIds.map((id, index) =>
+          prismaClient.chat.updateMany({
+            where: { id, roomId: Number(roomId) },
+            data: { zIndex: index },
+          }),
+        ),
+      );
+
+      users.forEach((user) => {
+        if (user.rooms.includes(roomId)) {
+          user.ws.send(
+            JSON.stringify({
+              type: "reorder",
+              shapeIds,
               roomId,
             }),
           );

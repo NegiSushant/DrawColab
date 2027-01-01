@@ -201,3 +201,174 @@ export function MoonIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function MenuIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 7h16M4 12h16M4 17h16" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 6l12 12M18 6L6 18" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function KeyboardIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="2.5" y="6.5" width="19" height="11" rx="2" {...fill} />
+      <rect x="2.5" y="6.5" width="19" height="11" rx="2" />
+      <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 10h.01M8 14h8" />
+    </svg>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 7h14l-1 12a2 2 0 0 1-2 1.8H8A2 2 0 0 1 6 19L5 7Z" {...fill} />
+      <path d="M5 7h14l-1 12a2 2 0 0 1-2 1.8H8A2 2 0 0 1 6 19L5 7Z" />
+      <path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" />
+      <path d="M10.5 11v5.5M13.5 11v5.5" />
+    </svg>
+  );
+}
+
+export function PencilLineIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 20l3.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" {...fill} />
+      <path d="M4 20l3.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
+      <path d="M13.5 7.5l3 3" />
+    </svg>
+  );
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5Z" {...fill} />
+      <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5Z" />
+      <path d="M9.5 20.5v-6h5v6" />
+    </svg>
+  );
+}
+
+/* ---- Shape panel icons ---- */
+
+/** A straight line, for the solid stroke style. */
+export function StrokeSolidIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 12h16" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/** A broken line, for the dashed stroke style. */
+export function StrokeDashedIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 12h4M10 12h4M16 12h4" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/** A dotted line, for the dotted stroke style. */
+export function StrokeDottedIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 12h.01M9.5 12h.01M14 12h.01M18.5 12h.01" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+/** A wobbling line, for the hand-drawn sloppiness presets. */
+export function SloppyIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3.5 14.5c2-4 4-4 6 0s4 4 6 0 3-3 5-1.5" />
+    </svg>
+  );
+}
+
+/** A calm line, for the architect sloppiness preset. */
+export function CalmIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3.5 13.5c2.5-1.5 5-1.5 8.5 0s6 1.5 8.5 0" />
+    </svg>
+  );
+}
+
+/** A wilder wobble, for the cartoonist sloppiness preset. */
+export function WildIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3.5 15c1.5-5 3-5 4.5 0s3 5 4.5 0 3-5 4.5 0 2.5 3 3.5 1" />
+    </svg>
+  );
+}
+
+/** A sharp corner, for the sharp edges preset. */
+export function SharpCornersIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 19V6h13" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A rounded corner, for the round edges preset. */
+export function RoundCornersIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 19V12a6 6 0 0 1 6-6h7" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** An arrow pointing down onto a line, for send backward. */
+export function SendBackwardIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 4v11M8 11l4 4 4-4" strokeWidth="1.8" />
+      <path d="M4.5 19.5h15" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** An arrow pointing up off a line, for bring forward. */
+export function BringForwardIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 20V9M8 13l4-4 4 4" strokeWidth="1.8" />
+      <path d="M4.5 4.5h15" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A double arrow down, for send to back. */
+export function SendToBackIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 3v8M8.5 7.5 12 11l3.5-3.5" strokeWidth="1.8" />
+      <path d="M12 13v8M8.5 17.5 12 21l3.5-3.5" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** A double arrow up, for bring to front. */
+export function BringToFrontIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 21v-8M8.5 16.5 12 13l3.5 3.5" strokeWidth="1.8" />
+      <path d="M12 11V3M8.5 6.5 12 3l3.5 3.5" strokeWidth="1.8" />
+    </svg>
+  );
+}

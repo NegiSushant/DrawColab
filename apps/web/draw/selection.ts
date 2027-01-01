@@ -1,5 +1,7 @@
 import type { Point, Shape } from "./types";
 import { isPointInShape } from "./eraser";
+import { ellipseGeometry } from "./ellipse";
+import { rectCorners } from "./rectangle";
 import { measureText } from "./text";
 
 /** Axis-aligned bounding box in world coordinates. */
@@ -26,17 +28,15 @@ export const DRAG_THRESHOLD = 3;
 export function getShapeBounds(shape: Shape): Bounds {
   switch (shape.type) {
     case "rect":
-    case "circle": {
-      const x1 = shape.startX;
-      const y1 = shape.startY;
-      const x2 = shape.startX + shape.width;
-      const y2 = shape.startY + shape.height;
+      return rectCorners(shape);
 
+    case "circle": {
+      const { centerX, centerY, radiusX, radiusY } = ellipseGeometry(shape);
       return {
-        minX: Math.min(x1, x2),
-        minY: Math.min(y1, y2),
-        maxX: Math.max(x1, x2),
-        maxY: Math.max(y1, y2),
+        minX: centerX - radiusX,
+        minY: centerY - radiusY,
+        maxX: centerX + radiusX,
+        maxY: centerY + radiusY,
       };
     }
 
